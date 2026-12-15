@@ -18,22 +18,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET Core
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '11.x'
+          dotnet-version: '11.0.x'
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - name: Restore
+        run: dotnet restore
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o ${{env.DOTNET_ROOT}}/myapp
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build
+
+      # Publish only the web app. Publishing the solution also copies the test project
+      # (and its test host) into the deployment package.
+      - name: Publish
+        run: dotnet publish src/PfTodoMcp/PfTodoMcp.csproj --configuration Release --no-restore --output ${{ runner.temp }}/app
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: ${{ runner.temp }}/app
 
   deploy:
     runs-on: ubuntu-latest
@@ -62,4 +70,5 @@ jobs:
           app-name: 'pf-todo-mcp'
           slot-name: 'Production'
           package: .
+          clean: true
           
