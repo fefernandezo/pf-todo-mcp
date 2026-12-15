@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+.keys/
+appsettings.Local.json
+*.pubxml.user
+publish/
