@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace PfTodoMcp.Auth;
 
-/// <summary>Valida los access tokens que emite este mismo servidor.</summary>
+/// <summary>Validates the access tokens issued by this same server.</summary>
 internal sealed class TodoBearerHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,

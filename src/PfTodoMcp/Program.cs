@@ -10,7 +10,7 @@ using PfTodoMcp.Tools;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---------- Configuración ----------
+// ---------- Configuration ----------
 builder.Services.AddOptions<TodoMcpOptions>()
     .Bind(builder.Configuration.GetSection(TodoMcpOptions.SectionName))
     .ValidateOnStart();
@@ -18,8 +18,8 @@ builder.Services.AddSingleton<IValidateOptions<TodoMcpOptions>, TodoMcpOptionsVa
 
 var mcpOptions = builder.Configuration.GetSection(TodoMcpOptions.SectionName).Get<TodoMcpOptions>() ?? new();
 
-// ---------- Data Protection: cifra los client_id, códigos y tokens ----------
-// Las llaves deben sobrevivir reinicios; si se pierden, Claude pide volver a conectar.
+// ---------- Data Protection: encrypts client_ids, codes and tokens ----------
+// Keys must survive restarts; if they are lost, Claude asks to reconnect.
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("PfTodoMcp");
 var keysBlobUri = builder.Configuration["DataProtection:BlobUri"];
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
@@ -32,7 +32,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpContextAccessor();
 
-// ---------- OAuth propio delante de Entra ----------
+// ---------- Own OAuth server in front of Entra ----------
 builder.Services.AddSingleton<TokenProtector>();
 builder.Services.AddSingleton<RedirectUriValidator>();
 builder.Services.AddSingleton<OneTimeUseCache>();
@@ -47,8 +47,8 @@ builder.Services
     .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TodoBearerHandler>(TodoBearerHandler.SchemeName, null)
     .AddMcp(o =>
     {
-        // RFC 9728: Claude lee este documento para encontrar el servidor de autorización.
-        // Se fija la URL pública para que el 401 apunte a ella aunque haya un proxy delante.
+        // RFC 9728: Claude reads this document to find the authorization server.
+        // Pin the public URL so the 401 points to it even behind a proxy.
         o.ResourceMetadataUri = new Uri(OAuthEndpoints.Issuer(mcpOptions) + OAuthEndpoints.ProtectedResourceMetadataPath + mcpOptions.McpPath);
         o.ResourceMetadata = new()
         {
@@ -71,7 +71,7 @@ builder.Services
     .WithHttpTransport(o => o.Stateless = true)
     .WithTools<TodoTools>();
 
-// Azure App Service y Container Apps terminan TLS antes de la app.
+// Azure App Service and Container Apps terminate TLS before the app.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -85,7 +85,7 @@ app.UseForwardedHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/", () => Results.Text("pf-todo-mcp funcionando. Endpoint MCP: " + mcpOptions.McpPath));
+app.MapGet("/", () => Results.Text("pf-todo-mcp is running. MCP endpoint: " + mcpOptions.McpPath));
 app.MapGet("/healthz", () => Results.Ok("ok"));
 app.MapOAuthEndpoints();
 app.MapMcp(mcpOptions.McpPath).RequireAuthorization();

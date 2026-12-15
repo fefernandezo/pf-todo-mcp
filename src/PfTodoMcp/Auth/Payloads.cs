@@ -1,12 +1,12 @@
 namespace PfTodoMcp.Auth;
 
-// Todo lo que el servidor emite (client_id, códigos, tokens) son estos registros
-// serializados y cifrados con ASP.NET Data Protection. Así el servidor no necesita base de datos.
+// Everything the server issues (client_ids, codes, tokens) is one of these records,
+// serialized and encrypted with ASP.NET Data Protection. That way the server needs no database.
 
-/// <summary>Cliente registrado por Dynamic Client Registration (RFC 7591).</summary>
+/// <summary>Client registered through Dynamic Client Registration (RFC 7591).</summary>
 internal sealed record ClientRegistration(string[] RedirectUris, string? ClientName, DateTimeOffset IssuedAt);
 
-/// <summary>Estado que viaja a Entra y vuelve en el callback.</summary>
+/// <summary>State that travels to Entra and comes back in the callback.</summary>
 internal sealed record AuthorizeState(
     string ClientId,
     string RedirectUri,
@@ -17,7 +17,7 @@ internal sealed record AuthorizeState(
     string BrowserNonce,
     DateTimeOffset ExpiresAt);
 
-/// <summary>Código de autorización que el servidor entrega al cliente MCP.</summary>
+/// <summary>Authorization code the server hands to the MCP client.</summary>
 internal sealed record AuthCodePayload(
     string Id,
     string ClientId,
@@ -28,14 +28,14 @@ internal sealed record AuthCodePayload(
     UserInfo User,
     DateTimeOffset ExpiresAt);
 
-/// <summary>Access token del servidor. Lleva dentro el token de Graph del usuario.</summary>
+/// <summary>The server's access token. Carries the user's Graph token inside.</summary>
 internal sealed record AccessTokenPayload(
     string ClientId,
     UserInfo User,
     string GraphAccessToken,
     DateTimeOffset ExpiresAt);
 
-/// <summary>Refresh token del servidor. Lleva dentro el refresh token de Entra.</summary>
+/// <summary>The server's refresh token. Carries the Entra refresh token inside.</summary>
 internal sealed record RefreshTokenPayload(
     string Id,
     string ClientId,

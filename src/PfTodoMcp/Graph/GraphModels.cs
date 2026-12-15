@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PfTodoMcp.Graph;
 
-// Subconjunto de los recursos de Microsoft To Do en Graph v1.0.
+// Subset of the Microsoft To Do resources in Graph v1.0.
 
 internal sealed class GraphCollection<T>
 {

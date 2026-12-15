@@ -8,7 +8,7 @@ using PfTodoMcp.Options;
 
 namespace PfTodoMcp.Auth;
 
-/// <summary>Habla con Microsoft Entra ID (endpoint v2.0) como cliente confidencial.</summary>
+/// <summary>Talks to Microsoft Entra ID (v2.0 endpoint) as a confidential client.</summary>
 internal interface IEntraClient
 {
     string BuildAuthorizeUrl(string redirectUri, string state, string codeChallenge);
@@ -21,7 +21,7 @@ internal sealed class EntraTokenException(string error, string? description)
 {
     public string Error { get; } = error;
 
-    /// <summary>El refresh token ya no sirve (vencido, revocado, contraseña cambiada, etc.).</summary>
+    /// <summary>The refresh token is no longer valid (expired, revoked, password changed, etc.).</summary>
     public bool IsInvalidGrant => Error is "invalid_grant" or "interaction_required";
 }
 
@@ -68,7 +68,7 @@ internal sealed class EntraClient(HttpClient http, IOptions<TodoMcpOptions> opti
 
         using var response = await http.PostAsync($"{Entra.AuthorityBase}/token", new FormUrlEncodedContent(form), ct);
         var body = await response.Content.ReadFromJsonAsync<TokenResponse>(ct)
-                   ?? throw new EntraTokenException("invalid_response", "Respuesta vacía de Entra");
+                   ?? throw new EntraTokenException("invalid_response", "Empty response from Entra");
 
         if (!response.IsSuccessStatusCode || body.AccessToken is null)
             throw new EntraTokenException(body.Error ?? "invalid_response", body.ErrorDescription);
@@ -81,20 +81,20 @@ internal sealed class EntraClient(HttpClient http, IOptions<TodoMcpOptions> opti
     }
 
     /// <summary>
-    /// Lee los claims del id_token. No se valida la firma porque el token llegó directo
-    /// del endpoint de token de Entra por TLS (OpenID Connect Core 3.1.3.7).
+    /// Reads the id_token claims. The signature is not validated because the token came straight
+    /// from Entra's token endpoint over TLS (OpenID Connect Core 3.1.3.7).
     /// </summary>
     public static UserInfo ReadUser(string? idToken)
     {
         var parts = idToken?.Split('.');
         if (parts is not { Length: 3 })
-            throw new EntraTokenException("invalid_id_token", "Entra no devolvió un id_token");
+            throw new EntraTokenException("invalid_id_token", "Entra did not return an id_token");
 
         using var doc = JsonDocument.Parse(WebEncoders.Base64UrlDecode(parts[1]));
         var root = doc.RootElement;
         string? Get(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-        var oid = Get("oid") ?? Get("sub") ?? throw new EntraTokenException("invalid_id_token", "id_token sin oid");
+        var oid = Get("oid") ?? Get("sub") ?? throw new EntraTokenException("invalid_id_token", "id_token without oid");
         return new UserInfo(oid, Get("tid"), Get("preferred_username") ?? Get("email") ?? Get("upn"), Get("name"));
     }
 

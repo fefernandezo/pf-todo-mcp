@@ -11,7 +11,7 @@ internal static class Pkce
     public static string ChallengeS256(string verifier) =>
         WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
 
-    /// <summary>RFC 7636: verifier de 43 a 128 caracteres "unreserved".</summary>
+    /// <summary>RFC 7636: verifier of 43 to 128 "unreserved" characters.</summary>
     public static bool IsValidVerifier(string? verifier) =>
         verifier is { Length: >= 43 and <= 128 } &&
         verifier.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~');

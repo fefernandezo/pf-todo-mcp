@@ -6,5 +6,5 @@ internal sealed class HttpContextGraphTokenSource(IHttpContextAccessor accessor)
 {
     public string GetToken() =>
         accessor.HttpContext?.User.FindFirst(TodoBearerHandler.GraphTokenClaim)?.Value
-        ?? throw new InvalidOperationException("La petición no trae un usuario autenticado.");
+        ?? throw new InvalidOperationException("The request has no authenticated user.");
 }

@@ -63,22 +63,22 @@ internal sealed class FakeEntraClient : IEntraClient
 
 internal sealed record GraphCall(HttpMethod Method, string PathAndQuery, string? Authorization, JsonNode? Body);
 
-/// <summary>Simula /me/todo de Microsoft Graph.</summary>
+/// <summary>Simulates Microsoft Graph /me/todo.</summary>
 internal sealed class FakeGraphHandler : HttpMessageHandler
 {
     public ConcurrentQueue<GraphCall> Calls { get; } = new();
 
     public JsonArray Lists { get; } = JsonNode.Parse("""
         [
-          { "id": "L1", "displayName": "Tareas", "isOwner": true, "isShared": false, "wellknownListName": "defaultList" },
-          { "id": "L2", "displayName": "Compras", "isOwner": true, "isShared": false, "wellknownListName": "none" }
+          { "id": "L1", "displayName": "Tasks", "isOwner": true, "isShared": false, "wellknownListName": "defaultList" },
+          { "id": "L2", "displayName": "Shopping", "isOwner": true, "isShared": false, "wellknownListName": "none" }
         ]
         """)!.AsArray();
 
     public JsonArray Tasks { get; } = JsonNode.Parse("""
         [
-          { "id": "T1", "title": "Enviar cotización", "status": "notStarted", "importance": "high", "isReminderOn": false,
-            "body": { "content": "Cliente Temuco", "contentType": "text" },
+          { "id": "T1", "title": "Send quote", "status": "notStarted", "importance": "high", "isReminderOn": false,
+            "body": { "content": "Temuco client", "contentType": "text" },
             "dueDateTime": { "dateTime": "2026-12-20T03:00:00.0000000", "timeZone": "UTC" },
             "createdDateTime": "2026-12-10T15:00:00Z" }
         ]
@@ -166,7 +166,7 @@ internal sealed class TestApp : WebApplicationFactory<Program>
 
     public sealed record Tokens(string AccessToken, string? RefreshToken, int ExpiresIn, string ClientId);
 
-    /// <summary>Recorre el flujo completo que hace Claude: registro, login y canje del código.</summary>
+    /// <summary>Runs the full flow Claude performs: registration, sign-in and code redemption.</summary>
     public async Task<Tokens> ConnectAsync(string redirectUri = ClaudeCallback)
     {
         using var browser = Browser();
@@ -189,7 +189,7 @@ internal sealed class TestApp : WebApplicationFactory<Program>
         return (await response.Content.ReadFromJsonAsync<JsonObject>())!["client_id"]!.GetValue<string>();
     }
 
-    /// <summary>Devuelve el código que el servidor entrega en el redirect al cliente.</summary>
+    /// <summary>Returns the code the server hands back in the redirect to the client.</summary>
     public static async Task<string> AuthorizeAsync(HttpClient browser, string clientId, string redirectUri, string verifier)
     {
         var location = await StartLoginAsync(browser, clientId, redirectUri, verifier);
@@ -202,7 +202,7 @@ internal sealed class TestApp : WebApplicationFactory<Program>
         var query = QueryHelpers.ParseQuery(back.Query);
         Assert.Equal("claude-state", query["state"].ToString());
         Assert.Equal(BaseUrl, query["iss"].ToString());
-        return query.TryGetValue("code", out var code) ? code.ToString() : throw new InvalidOperationException("sin code: " + back);
+        return query.TryGetValue("code", out var code) ? code.ToString() : throw new InvalidOperationException("no code: " + back);
     }
 
     public static async Task<Uri> StartLoginAsync(HttpClient browser, string clientId, string redirectUri, string verifier)

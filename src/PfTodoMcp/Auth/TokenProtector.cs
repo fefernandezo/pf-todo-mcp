@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace PfTodoMcp.Auth;
 
 /// <summary>
-/// Cifra y firma los artefactos OAuth del servidor. Cada tipo usa un "purpose" distinto,
-/// así un refresh token nunca sirve como access token ni al revés.
+/// Encrypts and signs the server's OAuth artifacts. Each type uses a different "purpose",
+/// so a refresh token never works as an access token or the other way around.
 /// </summary>
 internal sealed class TokenProtector(IDataProtectionProvider provider, TimeProvider time)
 {
@@ -33,7 +33,7 @@ internal sealed class TokenProtector(IDataProtectionProvider provider, TimeProvi
         return WebEncoders.Base64UrlEncode(protectedBytes);
     }
 
-    /// <summary>Devuelve null si el valor es inválido, fue manipulado o es de otro tipo.</summary>
+    /// <summary>Returns null if the value is invalid, was tampered with or is of another type.</summary>
     public T? Unprotect<T>(string purpose, string? value) where T : class
     {
         if (string.IsNullOrEmpty(value) || value.Length > 16_384)

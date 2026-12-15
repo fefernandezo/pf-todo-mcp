@@ -14,13 +14,13 @@ internal sealed class GraphRequestException(HttpStatusCode status, string? code,
     public string? GraphMessage { get; } = message;
 }
 
-/// <summary>Entrega el access token de Graph del usuario de la petición actual.</summary>
+/// <summary>Provides the Graph access token of the current request's user.</summary>
 internal interface IGraphTokenSource
 {
     string GetToken();
 }
 
-/// <summary>Cliente mínimo de Microsoft To Do sobre Graph v1.0 (/me/todo).</summary>
+/// <summary>Minimal Microsoft To Do client over Graph v1.0 (/me/todo).</summary>
 internal sealed class GraphTodoClient(HttpClient http, IGraphTokenSource tokens)
 {
     public const string BaseUrl = "https://graph.microsoft.com/v1.0/";
@@ -29,7 +29,7 @@ internal sealed class GraphTodoClient(HttpClient http, IGraphTokenSource tokens)
     public async Task<List<GraphTaskList>> GetListsAsync(CancellationToken ct) =>
         await GetAllAsync<GraphTaskList>("me/todo/lists?$top=100", max: 500, ct);
 
-    /// <summary>Acepta un id de lista, un nombre de lista (sin distinguir mayúsculas) o null para la lista por defecto ("Tareas").</summary>
+    /// <summary>Accepts a list id, a list name (case-insensitive) or null for the default list ("Tasks").</summary>
     public async Task<GraphTaskList> ResolveListAsync(string? listIdOrName, CancellationToken ct)
     {
         var lists = await GetListsAsync(ct);
@@ -40,8 +40,8 @@ internal sealed class GraphTodoClient(HttpClient http, IGraphTokenSource tokens)
 
         return match ?? throw new GraphRequestException(HttpStatusCode.NotFound, "listNotFound",
             string.IsNullOrWhiteSpace(listIdOrName)
-                ? "No se encontró la lista por defecto de To Do."
-                : $"No existe una lista llamada '{listIdOrName}'. Listas disponibles: {string.Join(", ", lists.Select(l => l.DisplayName))}");
+                ? "The default To Do list was not found."
+                : $"There is no list named '{listIdOrName}'. Available lists: {string.Join(", ", lists.Select(l => l.DisplayName))}");
     }
 
     public Task<List<GraphTask>> GetTasksAsync(string listId, bool includeCompleted, int max, CancellationToken ct)
@@ -80,10 +80,10 @@ internal sealed class GraphTodoClient(HttpClient http, IGraphTokenSource tokens)
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, JsonObject? body, CancellationToken ct)
     {
-        // nextLink de Graph viene absoluto; se acepta solo si apunta a Graph.
+        // Graph's nextLink is absolute; it is accepted only if it points to Graph.
         var uri = new Uri(url, UriKind.RelativeOrAbsolute);
         if (uri.IsAbsoluteUri && !url.StartsWith(BaseUrl, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Se recibió un enlace de paginación fuera de Microsoft Graph.");
+            throw new InvalidOperationException("Received a paging link outside Microsoft Graph.");
         if (!uri.IsAbsoluteUri)
             uri = new Uri(new Uri(BaseUrl), url);
 
@@ -102,6 +102,6 @@ internal sealed class GraphTodoClient(HttpClient http, IGraphTokenSource tokens)
         }
 
         return await response.Content.ReadFromJsonAsync<T>(Json, ct)
-               ?? throw new GraphRequestException(response.StatusCode, "emptyResponse", "Graph devolvió una respuesta vacía.");
+               ?? throw new GraphRequestException(response.StatusCode, "emptyResponse", "Graph returned an empty response.");
     }
 }

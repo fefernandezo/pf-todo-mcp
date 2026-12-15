@@ -9,24 +9,24 @@ internal sealed class TodoMcpOptionsValidator : IValidateOptions<TodoMcpOptions>
         var errors = new List<string>();
 
         if (!Uri.TryCreate(o.PublicBaseUrl, UriKind.Absolute, out var baseUri))
-            errors.Add("TodoMcp:PublicBaseUrl debe ser una URL absoluta.");
+            errors.Add("TodoMcp:PublicBaseUrl must be an absolute URL.");
         else if (baseUri.Scheme != Uri.UriSchemeHttps && !baseUri.IsLoopback)
-            errors.Add("TodoMcp:PublicBaseUrl debe usar https (salvo localhost).");
+            errors.Add("TodoMcp:PublicBaseUrl must use https (except localhost).");
         else if (baseUri.AbsolutePath != "/" || !string.IsNullOrEmpty(baseUri.Query))
-            errors.Add("TodoMcp:PublicBaseUrl debe ser solo esquema y host, sin ruta (ej: https://mi-app.azurewebsites.net).");
+            errors.Add("TodoMcp:PublicBaseUrl must be scheme and host only, without a path (e.g. https://my-app.azurewebsites.net).");
 
         if (!o.McpPath.StartsWith('/'))
-            errors.Add("TodoMcp:McpPath debe empezar con '/'.");
+            errors.Add("TodoMcp:McpPath must start with '/'.");
         if (string.IsNullOrWhiteSpace(o.Entra.TenantId))
-            errors.Add("TodoMcp:Entra:TenantId es obligatorio.");
+            errors.Add("TodoMcp:Entra:TenantId is required.");
         if (string.IsNullOrWhiteSpace(o.Entra.ClientId))
-            errors.Add("TodoMcp:Entra:ClientId es obligatorio.");
+            errors.Add("TodoMcp:Entra:ClientId is required.");
         if (string.IsNullOrWhiteSpace(o.Entra.ClientSecret))
-            errors.Add("TodoMcp:Entra:ClientSecret es obligatorio.");
+            errors.Add("TodoMcp:Entra:ClientSecret is required.");
         if (o.AllowedRedirectUris.Count == 0)
-            errors.Add("TodoMcp:AllowedRedirectUris no puede estar vacío.");
+            errors.Add("TodoMcp:AllowedRedirectUris cannot be empty.");
         if (TimeZoneHelper.TryFind(o.TimeZone) is null)
-            errors.Add($"TodoMcp:TimeZone '{o.TimeZone}' no es una zona horaria conocida.");
+            errors.Add($"TodoMcp:TimeZone '{o.TimeZone}' is not a known time zone.");
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
@@ -41,7 +41,7 @@ internal static class TimeZoneHelper
         catch (InvalidTimeZoneException) { return null; }
     }
 
-    /// <summary>Graph acepta nombres de zona de Windows; convierte IANA si hace falta.</summary>
+    /// <summary>Graph accepts Windows time zone names; converts IANA ids when needed.</summary>
     public static string ToWindowsId(string id) =>
         TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out var windowsId) ? windowsId : id;
 }

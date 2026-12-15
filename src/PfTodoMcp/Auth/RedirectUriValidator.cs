@@ -4,8 +4,8 @@ using PfTodoMcp.Options;
 namespace PfTodoMcp.Auth;
 
 /// <summary>
-/// Solo se aceptan redirect URIs de la lista permitida. Las de loopback
-/// (localhost y 127.0.0.1) se comparan ignorando el puerto, como pide RFC 8252.
+/// Only redirect URIs from the allow list are accepted. Loopback ones
+/// (localhost and 127.0.0.1) are compared ignoring the port, as RFC 8252 requires.
 /// </summary>
 internal sealed class RedirectUriValidator(IOptions<TodoMcpOptions> options)
 {

@@ -8,7 +8,7 @@ using PfTodoMcp.Graph;
 
 namespace PfTodoMcp.Tools;
 
-/// <summary>Herramientas MCP sobre Microsoft To Do.</summary>
+/// <summary>MCP tools for Microsoft To Do.</summary>
 [McpServerToolType]
 internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
 {
@@ -27,19 +27,19 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         string? CreatedAt,
         string? CompletedAt);
 
-    [McpServerTool(Name = "list_task_lists", Title = "Listar listas de To Do", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Lista las listas de tareas de Microsoft To Do del usuario. La lista marcada isDefault es 'Tareas'.")]
+    [McpServerTool(Name = "list_task_lists", Title = "List To Do lists", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Lists the user's Microsoft To Do task lists. The list marked isDefault is the default 'Tasks' list.")]
     public Task<List<TaskListDto>> ListTaskLists(CancellationToken ct) => Run(async () =>
         (await graph.GetListsAsync(ct))
             .Select(l => new TaskListDto(l.Id, l.DisplayName, l.WellknownListName == "defaultList", l.IsShared))
             .ToList());
 
-    [McpServerTool(Name = "list_tasks", Title = "Listar tareas", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Lista las tareas de una lista de To Do. Por defecto solo las pendientes de la lista 'Tareas'.")]
+    [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Lists the tasks in a To Do list. By default, only the open tasks of the default 'Tasks' list.")]
     public Task<List<TaskDto>> ListTasks(
-        [Description("Id o nombre de la lista. Si se omite, se usa la lista por defecto.")] string? list = null,
-        [Description("Incluir también las tareas completadas.")] bool includeCompleted = false,
-        [Description("Máximo de tareas a devolver (1 a 200).")] int max = 50,
+        [Description("List id or name. If omitted, the default list is used.")] string? list = null,
+        [Description("Also include completed tasks.")] bool includeCompleted = false,
+        [Description("Maximum number of tasks to return (1 to 200).")] int max = 50,
         CancellationToken ct = default) => Run(async () =>
     {
         var target = await graph.ResolveListAsync(list, ct);
@@ -47,19 +47,19 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         return tasks.Select(t => ToDto(t, target)).ToList();
     });
 
-    [McpServerTool(Name = "create_task", Title = "Crear tarea", Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Crea una tarea en Microsoft To Do. Las fechas se interpretan en la zona horaria del servidor.")]
+    [McpServerTool(Name = "create_task", Title = "Create task", Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Creates a task in Microsoft To Do. Dates are interpreted in the server's time zone.")]
     public Task<TaskDto> CreateTask(
-        [Description("Título de la tarea.")] string title,
-        [Description("Id o nombre de la lista. Si se omite, se usa la lista por defecto.")] string? list = null,
-        [Description("Notas o detalle de la tarea (texto plano).")] string? notes = null,
-        [Description("Fecha de vencimiento, formato AAAA-MM-DD.")] string? dueDate = null,
-        [Description("Recordatorio en hora local, formato AAAA-MM-DDTHH:MM.")] string? reminder = null,
-        [Description("Importancia: low, normal o high.")] string? importance = null,
+        [Description("Task title.")] string title,
+        [Description("List id or name. If omitted, the default list is used.")] string? list = null,
+        [Description("Task notes or details (plain text).")] string? notes = null,
+        [Description("Due date, YYYY-MM-DD format.")] string? dueDate = null,
+        [Description("Reminder in local time, YYYY-MM-DDTHH:MM format.")] string? reminder = null,
+        [Description("Importance: low, normal or high.")] string? importance = null,
         CancellationToken ct = default) => Run(async () =>
     {
         if (string.IsNullOrWhiteSpace(title))
-            throw new McpException("El título no puede estar vacío.");
+            throw new McpException("The title cannot be empty.");
 
         var target = await graph.ResolveListAsync(list, ct);
         var body = new JsonObject { ["title"] = title.Trim() };
@@ -69,18 +69,18 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         return ToDto(created, target);
     });
 
-    [McpServerTool(Name = "update_task", Title = "Editar tarea", Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Cambia el título, notas, vencimiento, recordatorio o importancia de una tarea. Solo cambia los campos indicados.")]
+    [McpServerTool(Name = "update_task", Title = "Edit task", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Changes a task's title, notes, due date, reminder or importance. Only the given fields change.")]
     public Task<TaskDto> UpdateTask(
-        [Description("Id de la tarea (de list_tasks).")] string taskId,
-        [Description("Id o nombre de la lista donde está la tarea. Si se omite, se usa la lista por defecto.")] string? list = null,
-        [Description("Nuevo título.")] string? title = null,
-        [Description("Nuevas notas (reemplazan las anteriores).")] string? notes = null,
-        [Description("Nueva fecha de vencimiento, formato AAAA-MM-DD.")] string? dueDate = null,
-        [Description("Nuevo recordatorio en hora local, formato AAAA-MM-DDTHH:MM.")] string? reminder = null,
-        [Description("Importancia: low, normal o high.")] string? importance = null,
-        [Description("Quitar la fecha de vencimiento.")] bool clearDueDate = false,
-        [Description("Quitar el recordatorio.")] bool clearReminder = false,
+        [Description("Task id (from list_tasks).")] string taskId,
+        [Description("Id or name of the list that holds the task. If omitted, the default list is used.")] string? list = null,
+        [Description("New title.")] string? title = null,
+        [Description("New notes (replace the previous ones).")] string? notes = null,
+        [Description("New due date, YYYY-MM-DD format.")] string? dueDate = null,
+        [Description("New reminder in local time, YYYY-MM-DDTHH:MM format.")] string? reminder = null,
+        [Description("Importance: low, normal or high.")] string? importance = null,
+        [Description("Remove the due date.")] bool clearDueDate = false,
+        [Description("Remove the reminder.")] bool clearReminder = false,
         CancellationToken ct = default) => Run(async () =>
     {
         var target = await graph.ResolveListAsync(list, ct);
@@ -90,18 +90,18 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         ApplyFields(patch, notes, dueDate, reminder, importance, clearDueDate, clearReminder);
 
         if (patch.Count == 0)
-            throw new McpException("No se indicó ningún cambio.");
+            throw new McpException("No change was given.");
 
         var updated = await graph.UpdateTaskAsync(target.Id, taskId, patch, ct);
         return ToDto(updated, target);
     });
 
-    [McpServerTool(Name = "complete_task", Title = "Completar tarea", Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Marca una tarea como completada, o la vuelve a dejar pendiente con reopen=true.")]
+    [McpServerTool(Name = "complete_task", Title = "Complete task", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Marks a task as completed, or reopens it with reopen=true.")]
     public Task<TaskDto> CompleteTask(
-        [Description("Id de la tarea (de list_tasks).")] string taskId,
-        [Description("Id o nombre de la lista donde está la tarea. Si se omite, se usa la lista por defecto.")] string? list = null,
-        [Description("true para volver a dejarla pendiente.")] bool reopen = false,
+        [Description("Task id (from list_tasks).")] string taskId,
+        [Description("Id or name of the list that holds the task. If omitted, the default list is used.")] string? list = null,
+        [Description("true to reopen the task.")] bool reopen = false,
         CancellationToken ct = default) => Run(async () =>
     {
         var target = await graph.ResolveListAsync(list, ct);
@@ -146,7 +146,7 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
                 "low" or "baja" => "low",
                 "normal" or "media" => "normal",
                 "high" or "alta" => "high",
-                _ => throw new McpException("La importancia debe ser low, normal o high."),
+                _ => throw new McpException("Importance must be low, normal or high."),
             };
             body["importance"] = normalized;
         }
@@ -165,7 +165,7 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         t.CreatedDateTime is { } c ? TimeZoneInfo.ConvertTime(c, dates.Zone).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
         dates.ToLocal(t.CompletedDateTime)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
-    /// <summary>Traduce errores de Graph a mensajes que Claude pueda mostrar.</summary>
+    /// <summary>Turns Graph errors into messages Claude can show.</summary>
     private static async Task<T> Run<T>(Func<Task<T>> action)
     {
         try
@@ -176,11 +176,11 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         {
             throw new McpException(e.Status switch
             {
-                HttpStatusCode.NotFound => e.GraphMessage ?? "No se encontró la tarea o la lista.",
-                HttpStatusCode.Unauthorized => "La sesión con Microsoft venció. Vuelve a conectar el conector.",
-                HttpStatusCode.Forbidden => "Microsoft no dio permiso para esta operación (revisa el permiso Tasks.ReadWrite).",
-                HttpStatusCode.TooManyRequests => "Microsoft Graph está limitando las peticiones. Intenta en un momento.",
-                _ => $"Microsoft Graph respondió {(int)e.Status}: {e.GraphMessage ?? e.Code}",
+                HttpStatusCode.NotFound => e.GraphMessage ?? "The task or list was not found.",
+                HttpStatusCode.Unauthorized => "The Microsoft session expired. Reconnect the connector.",
+                HttpStatusCode.Forbidden => "Microsoft denied this operation (check the Tasks.ReadWrite permission).",
+                HttpStatusCode.TooManyRequests => "Microsoft Graph is throttling requests. Try again in a moment.",
+                _ => $"Microsoft Graph responded {(int)e.Status}: {e.GraphMessage ?? e.Code}",
             });
         }
     }

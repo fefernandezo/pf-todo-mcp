@@ -17,47 +17,47 @@ public sealed class UnitTests
     [InlineData("http://localhost/callback", true)]
     [InlineData("https://claude.ai/api/mcp/auth_callback/extra", false)]
     [InlineData("https://claude.ai.evil.com/api/mcp/auth_callback", false)]
-    [InlineData("http://localhost:3118/otra", false)]
+    [InlineData("http://localhost:3118/other", false)]
     [InlineData("http://localhost:3118/callback?x=1", false)]
     [InlineData("https://localhost:3118/callback", false)]
     [InlineData("http://evil.com/callback", false)]
-    [InlineData("no es una url", false)]
-    public void Valida_redirect_uris(string uri, bool expected) => Assert.Equal(expected, Validator().IsAllowed(uri));
+    [InlineData("not a url", false)]
+    public void Validates_redirect_uris(string uri, bool expected) => Assert.Equal(expected, Validator().IsAllowed(uri));
 
     [Fact]
-    public void Pkce_verifica_el_challenge_S256()
+    public void Pkce_verifies_S256_challenge()
     {
-        // Ejemplo del RFC 7636, apéndice B.
+        // Example from RFC 7636, appendix B.
         const string verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         Assert.Equal("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Pkce.ChallengeS256(verifier));
         Assert.True(Pkce.Verify(verifier, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"));
-        Assert.False(Pkce.Verify("corto", Pkce.ChallengeS256("corto")));
+        Assert.False(Pkce.Verify("short", Pkce.ChallengeS256("short")));
     }
 
     [Fact]
-    public void Fechas_de_Graph_se_llevan_a_hora_local()
+    public void Graph_dates_are_converted_to_local_time()
     {
         var dates = new TodoDates("America/Santiago");
         Assert.Equal("Pacific SA Standard Time", dates.GraphZoneName);
 
         var local = dates.ToLocal(new GraphDateTimeTimeZone { DateTime = "2026-06-15T04:00:00.0000000", TimeZone = "UTC" });
-        Assert.Equal(new DateTime(2026, 6, 15, 0, 0, 0), local); // invierno: UTC-4
+        Assert.Equal(new DateTime(2026, 6, 15, 0, 0, 0), local); // winter: UTC-4
 
         Assert.Throws<FormatException>(() => TodoDates.ParseDueDate("15-06-2026"));
         Assert.Equal(new DateTime(2026, 6, 15, 8, 5, 0), TodoDates.ParseReminder("2026-06-15 08:05"));
     }
 
     [Fact]
-    public void Validador_de_opciones_exige_https_y_datos_de_Entra()
+    public void Options_validator_requires_https_and_Entra_settings()
     {
-        var result = new TodoMcpOptionsValidator().Validate(null, new TodoMcpOptions { PublicBaseUrl = "http://mi-app.com/x" });
+        var result = new TodoMcpOptionsValidator().Validate(null, new TodoMcpOptions { PublicBaseUrl = "http://my-app.com/x" });
         Assert.True(result.Failed);
         Assert.Contains(result.Failures!, f => f.Contains("https"));
         Assert.Contains(result.Failures!, f => f.Contains("ClientSecret"));
 
         var ok = new TodoMcpOptionsValidator().Validate(null, new TodoMcpOptions
         {
-            PublicBaseUrl = "https://mi-app.azurewebsites.net",
+            PublicBaseUrl = "https://my-app.azurewebsites.net",
             Entra = new() { TenantId = "t", ClientId = "c", ClientSecret = "s" },
         });
         Assert.True(ok.Succeeded, string.Join("; ", ok.Failures ?? []));

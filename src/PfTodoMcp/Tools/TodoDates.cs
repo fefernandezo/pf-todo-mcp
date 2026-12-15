@@ -5,7 +5,7 @@ using PfTodoMcp.Options;
 
 namespace PfTodoMcp.Tools;
 
-/// <summary>Convierte fechas entre lo que escribe el usuario (hora local) y el formato dateTimeTimeZone de Graph.</summary>
+/// <summary>Converts dates between what the user writes (local time) and Graph's dateTimeTimeZone format.</summary>
 internal sealed class TodoDates
 {
     private static readonly string[] ReminderFormats =
@@ -24,12 +24,12 @@ internal sealed class TodoDates
     public static DateOnly ParseDueDate(string value) =>
         DateOnly.TryParseExact(value.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? d
-            : throw new FormatException($"Fecha de vencimiento '{value}' inválida. Usa el formato AAAA-MM-DD.");
+            : throw new FormatException($"Invalid due date '{value}'. Use the YYYY-MM-DD format.");
 
     public static DateTime ParseReminder(string value) =>
         DateTime.TryParseExact(value.Trim(), ReminderFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? DateTime.SpecifyKind(d, DateTimeKind.Unspecified)
-            : throw new FormatException($"Recordatorio '{value}' inválido. Usa el formato AAAA-MM-DDTHH:MM (hora local).");
+            : throw new FormatException($"Invalid reminder '{value}'. Use the YYYY-MM-DDTHH:MM format (local time).");
 
     public JsonObject ToGraph(DateTime local) => new()
     {
@@ -39,7 +39,7 @@ internal sealed class TodoDates
 
     public JsonObject ToGraph(DateOnly date) => ToGraph(date.ToDateTime(TimeOnly.MinValue));
 
-    /// <summary>Lleva un dateTimeTimeZone de Graph (normalmente en UTC) a la hora local configurada.</summary>
+    /// <summary>Converts a Graph dateTimeTimeZone (usually UTC) to the configured local time.</summary>
     public DateTime? ToLocal(GraphDateTimeTimeZone? value)
     {
         if (value is null || !DateTime.TryParse(value.DateTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))

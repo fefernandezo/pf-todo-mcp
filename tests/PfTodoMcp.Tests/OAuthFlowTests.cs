@@ -14,7 +14,7 @@ public sealed class OAuthFlowTests : IDisposable
     public void Dispose() => _app.Dispose();
 
     [Fact]
-    public async Task Mcp_sin_token_responde_401_con_resource_metadata()
+    public async Task Mcp_without_token_returns_401_with_resource_metadata()
     {
         using var http = _app.Browser();
         var response = await http.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Ct);
@@ -25,7 +25,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Metadata_de_recurso_y_servidor_de_autorizacion_son_correctos()
+    public async Task Resource_and_authorization_server_metadata_are_correct()
     {
         using var http = _app.Browser();
         var prm = await http.GetFromJsonAsync<JsonObject>("/.well-known/oauth-protected-resource/mcp", Ct);
@@ -41,7 +41,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Metadata_de_recurso_responde_aunque_el_host_no_sea_el_publico()
+    public async Task Resource_metadata_is_served_even_when_host_is_not_public()
     {
         using var http = _app.CreateClient(); // http://localhost
         foreach (var path in new[] { "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource" })
@@ -52,7 +52,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Registro_rechaza_redirect_uri_ajena()
+    public async Task Registration_rejects_foreign_redirect_uri()
     {
         using var http = _app.Browser();
         var response = await http.PostAsJsonAsync("/register", new { redirect_uris = new[] { "https://evil.example/callback" } }, Ct);
@@ -61,7 +61,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Registro_acepta_loopback_de_Claude_Code_en_cualquier_puerto()
+    public async Task Registration_accepts_Claude_Code_loopback_on_any_port()
     {
         using var http = _app.Browser();
         var clientId = await TestApp.RegisterAsync(http, "http://localhost:51234/callback");
@@ -69,7 +69,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Authorize_con_client_id_desconocido_muestra_error_y_no_redirige()
+    public async Task Authorize_with_unknown_client_id_shows_error_and_does_not_redirect()
     {
         using var http = _app.Browser();
         var response = await http.GetAsync($"/authorize?client_id=inventado&redirect_uri={Uri.EscapeDataString(TestApp.ClaudeCallback)}&response_type=code", Ct);
@@ -78,7 +78,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Authorize_sin_pkce_redirige_con_error()
+    public async Task Authorize_without_pkce_redirects_with_error()
     {
         using var http = _app.Browser();
         var clientId = await TestApp.RegisterAsync(http, TestApp.ClaudeCallback);
@@ -91,7 +91,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Flujo_completo_entrega_tokens_que_sirven_para_MCP()
+    public async Task Full_flow_issues_tokens_that_work_for_MCP()
     {
         var tokens = await _app.ConnectAsync();
         Assert.NotNull(tokens.RefreshToken);
@@ -105,7 +105,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Code_verifier_incorrecto_es_rechazado()
+    public async Task Wrong_code_verifier_is_rejected()
     {
         using var http = _app.Browser();
         var clientId = await TestApp.RegisterAsync(http, TestApp.ClaudeCallback);
@@ -117,7 +117,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Codigo_de_autorizacion_solo_sirve_una_vez()
+    public async Task Authorization_code_works_only_once()
     {
         using var http = _app.Browser();
         var clientId = await TestApp.RegisterAsync(http, TestApp.ClaudeCallback);
@@ -129,7 +129,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Codigo_de_otro_cliente_es_rechazado()
+    public async Task Code_from_another_client_is_rejected()
     {
         using var http = _app.Browser();
         var clientA = await TestApp.RegisterAsync(http, TestApp.ClaudeCallback);
@@ -142,7 +142,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Callback_sin_la_cookie_del_navegador_es_rechazado()
+    public async Task Callback_without_browser_cookie_is_rejected()
     {
         string location;
         using (var http = _app.Browser())
@@ -158,7 +158,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Refresh_rota_el_token_y_rechaza_el_anterior()
+    public async Task Refresh_rotates_token_and_rejects_previous_one()
     {
         var tokens = await _app.ConnectAsync();
         using var http = _app.Browser();
@@ -173,14 +173,14 @@ public sealed class OAuthFlowTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, reuse.StatusCode);
         Assert.Equal("invalid_grant", (await reuse.Content.ReadFromJsonAsync<JsonObject>(Ct))!["error"]!.GetValue<string>());
 
-        // El access token nuevo lleva el token de Graph nuevo.
+        // The new access token carries the new Graph token.
         await using var client = await _app.McpClientAsync(json["access_token"]!.GetValue<string>());
         await client.CallToolAsync("list_task_lists", cancellationToken: Ct);
         Assert.Equal("Bearer graph-access-2", _app.Graph.Calls.Last().Authorization);
     }
 
     [Fact]
-    public async Task Refresh_vencido_en_Entra_devuelve_invalid_grant()
+    public async Task Refresh_expired_in_Entra_returns_invalid_grant()
     {
         var tokens = await _app.ConnectAsync();
         _app.Entra.RefreshFailsWithInvalidGrant = true;
@@ -192,7 +192,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Access_token_vencido_o_alterado_responde_401()
+    public async Task Expired_or_tampered_access_token_returns_401()
     {
         var tokens = await _app.ConnectAsync();
         using var http = _app.Browser();
@@ -207,7 +207,7 @@ public sealed class OAuthFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Un_refresh_token_no_sirve_como_access_token()
+    public async Task Refresh_token_does_not_work_as_access_token()
     {
         var tokens = await _app.ConnectAsync();
         using var http = _app.Browser();
@@ -223,9 +223,9 @@ public sealed class AllowedUsersTests : IDisposable
     public void Dispose() => _app.Dispose();
 
     [Fact]
-    public async Task Usuario_fuera_de_la_lista_recibe_access_denied()
+    public async Task User_not_in_list_gets_access_denied()
     {
-        _app.Entra.Username = "otro@pfdigital.cl";
+        _app.Entra.Username = "other@pfdigital.cl";
         using var http = _app.Browser();
         var clientId = await TestApp.RegisterAsync(http, TestApp.ClaudeCallback);
         var location = await TestApp.StartLoginAsync(http, clientId, TestApp.ClaudeCallback, Pkce.CreateVerifier());
@@ -238,7 +238,7 @@ public sealed class AllowedUsersTests : IDisposable
     }
 
     [Fact]
-    public async Task Usuario_de_la_lista_entra_sin_problema()
+    public async Task User_in_list_signs_in()
     {
         var tokens = await _app.ConnectAsync();
         Assert.False(string.IsNullOrEmpty(tokens.AccessToken));

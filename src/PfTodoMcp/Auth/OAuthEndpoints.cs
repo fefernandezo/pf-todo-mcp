@@ -7,10 +7,10 @@ using PfTodoMcp.Options;
 namespace PfTodoMcp.Auth;
 
 /// <summary>
-/// Servidor de autorización OAuth 2.1 propio, delante de Microsoft Entra ID.
-/// Claude se registra solo (DCR), el usuario inicia sesión en Entra y el servidor
-/// le entrega a Claude tokens propios que llevan cifrados los tokens de Microsoft Graph.
-/// Así no hace falta un dominio verificado en Entra ni que Entra soporte DCR.
+/// Own OAuth 2.1 authorization server, in front of Microsoft Entra ID.
+/// Claude registers itself (DCR), the user signs in with Entra and the server
+/// gives Claude its own tokens that carry the Microsoft Graph tokens encrypted inside.
+/// That way Entra needs no verified domain and does not have to support DCR.
 /// </summary>
 internal static class OAuthEndpoints
 {
@@ -30,8 +30,8 @@ internal static class OAuthEndpoints
     {
         app.MapGet(AuthorizationServerMetadataPath, Metadata);
 
-        // RFC 9728. El handler de MCP ya lo sirve cuando el Host coincide con PublicBaseUrl;
-        // estas rutas lo entregan igual detrás de cualquier proxy o dominio alternativo.
+        // RFC 9728. The MCP handler already serves it when the Host matches PublicBaseUrl;
+        // these routes serve it anyway behind any proxy or alternate domain.
         var mcpPath = app.ServiceProvider.GetRequiredService<IOptions<TodoMcpOptions>>().Value.McpPath;
         app.MapGet(ProtectedResourceMetadataPath + mcpPath, ProtectedResource);
         app.MapGet(ProtectedResourceMetadataPath, ProtectedResource);
@@ -87,17 +87,17 @@ internal static class OAuthEndpoints
     private static IResult Register(RegistrationRequest? request, RedirectUriValidator redirects, TokenProtector protector)
     {
         if (request?.RedirectUris is not { Length: > 0 } uris)
-            return RegistrationError("invalid_redirect_uri", "redirect_uris es obligatorio.");
+            return RegistrationError("invalid_redirect_uri", "redirect_uris is required.");
 
         var rejected = uris.FirstOrDefault(u => !redirects.IsAllowed(u));
         if (rejected is not null)
             return RegistrationError("invalid_redirect_uri", $"Redirect URI no permitida: {rejected}");
 
         if (request.TokenEndpointAuthMethod is not (null or "none"))
-            return RegistrationError("invalid_client_metadata", "Solo se admite token_endpoint_auth_method=none (cliente público con PKCE).");
+            return RegistrationError("invalid_client_metadata", "Only token_endpoint_auth_method=none is supported (public client with PKCE).");
 
         if (request.GrantTypes?.Except(["authorization_code", "refresh_token"]).Any() == true)
-            return RegistrationError("invalid_client_metadata", "Solo se admiten authorization_code y refresh_token.");
+            return RegistrationError("invalid_client_metadata", "Only authorization_code and refresh_token are supported.");
 
         var clientName = request.ClientName is { Length: > 200 } n ? n[..200] : request.ClientName;
         var registration = new ClientRegistration(uris, clientName, protector.Now);
@@ -127,12 +127,12 @@ internal static class OAuthEndpoints
         var q = http.Request.Query;
         string? clientId = q["client_id"], redirectUri = q["redirect_uri"], clientState = q["state"];
 
-        // Errores que no permiten redirigir de vuelta al cliente se muestran en pantalla.
+        // Errors that cannot be redirected back to the client are shown on screen.
         var client = protector.Unprotect<ClientRegistration>(TokenProtector.Purposes.Client, clientId);
         if (client is null)
-            return ErrorPage("Cliente desconocido", "El client_id no es válido. Vuelve a agregar el conector en Claude.");
+            return ErrorPage("Unknown client", "The client_id is not valid. Add the connector in Claude again.");
         if (redirectUri is null || !client.RedirectUris.Contains(redirectUri) || !redirects.IsAllowed(redirectUri))
-            return ErrorPage("Redirect URI no permitida", "La dirección de retorno no está registrada para este cliente.");
+            return ErrorPage("Redirect URI not allowed", "The redirect URI is not registered for this client.");
 
         IResult Fail(string error, string description) =>
             Results.Redirect(WithQuery(redirectUri, new()
@@ -144,11 +144,11 @@ internal static class OAuthEndpoints
             }));
 
         if (q["response_type"] != "code")
-            return Fail("unsupported_response_type", "Solo se admite response_type=code.");
+            return Fail("unsupported_response_type", "Only response_type=code is supported.");
         if (q["code_challenge_method"] != "S256" || string.IsNullOrEmpty(q["code_challenge"]))
-            return Fail("invalid_request", "Se requiere PKCE con S256.");
+            return Fail("invalid_request", "PKCE with S256 is required.");
         if (!string.IsNullOrEmpty(q["resource"]) && !SameResource(q["resource"]!, options.Value))
-            return Fail("invalid_target", "El parámetro resource no corresponde a este servidor.");
+            return Fail("invalid_target", "The resource parameter does not match this server.");
 
         var nonce = TokenProtector.RandomId(16);
         var entraVerifier = Pkce.CreateVerifier();
@@ -173,7 +173,7 @@ internal static class OAuthEndpoints
         return Results.Redirect(entraUrl);
     }
 
-    // ---------- Retorno desde Entra ----------
+    // ---------- Return from Entra ----------
 
     private static async Task<IResult> Callback(
         HttpContext http,
@@ -187,12 +187,12 @@ internal static class OAuthEndpoints
         var q = http.Request.Query;
         var state = protector.Unprotect<AuthorizeState>(TokenProtector.Purposes.State, q["state"]);
         if (state is null || state.ExpiresAt < protector.Now)
-            return ErrorPage("Sesión vencida", "El inicio de sesión tardó demasiado o no es válido. Inténtalo de nuevo desde Claude.");
+            return ErrorPage("Session expired", "The sign-in took too long or is not valid. Try again from Claude.");
 
         var cookieNonce = http.Request.Cookies[NonceCookie];
         http.Response.Cookies.Delete(NonceCookie, new CookieOptions { Path = CallbackPath });
         if (cookieNonce != state.BrowserNonce)
-            return ErrorPage("Sesión no válida", "El inicio de sesión no se completó en el mismo navegador. Inténtalo de nuevo desde Claude.");
+            return ErrorPage("Invalid session", "The sign-in was not completed in the same browser. Try again from Claude.");
 
         var issuer = Issuer(options.Value);
         IResult BackToClient(Dictionary<string, string?> values)
@@ -204,8 +204,8 @@ internal static class OAuthEndpoints
 
         if (!string.IsNullOrEmpty(q["error"]))
         {
-            log.LogWarning("Entra devolvió error en el login: {Error} {Description}", q["error"].ToString(), q["error_description"].ToString());
-            return BackToClient(new() { ["error"] = "access_denied", ["error_description"] = "No se completó el inicio de sesión en Microsoft." });
+            log.LogWarning("Entra returned an error during sign-in: {Error} {Description}", q["error"].ToString(), q["error_description"].ToString());
+            return BackToClient(new() { ["error"] = "access_denied", ["error_description"] = "The Microsoft sign-in was not completed." });
         }
 
         EntraTokens tokens;
@@ -217,22 +217,22 @@ internal static class OAuthEndpoints
         }
         catch (EntraTokenException e)
         {
-            log.LogError(e, "No se pudo canjear el código de Entra");
-            return BackToClient(new() { ["error"] = "server_error", ["error_description"] = "Microsoft rechazó el inicio de sesión." });
+            log.LogError(e, "Could not redeem the Entra code");
+            return BackToClient(new() { ["error"] = "server_error", ["error_description"] = "Microsoft rejected the sign-in." });
         }
 
         var allowed = options.Value.AllowedUsers;
         if (allowed.Count > 0 && !allowed.Contains(user.Username ?? "", StringComparer.OrdinalIgnoreCase))
         {
-            log.LogWarning("Usuario no autorizado intentó conectarse: {User}", user.Username);
-            return BackToClient(new() { ["error"] = "access_denied", ["error_description"] = "Este usuario no tiene permiso para usar el servidor." });
+            log.LogWarning("Unauthorized user tried to connect: {User}", user.Username);
+            return BackToClient(new() { ["error"] = "access_denied", ["error_description"] = "This user is not allowed to use the server." });
         }
 
         var code = new AuthCodePayload(
             TokenProtector.RandomId(16), state.ClientId, state.RedirectUri, state.CodeChallenge, state.Scope,
             tokens, user, protector.Now.Add(CodeLifetime));
 
-        log.LogInformation("Login correcto de {User}", user.Username);
+        log.LogInformation("Successful sign-in for {User}", user.Username);
         return BackToClient(new() { ["code"] = protector.Protect(TokenProtector.Purposes.Code, code) });
     }
 
@@ -253,7 +253,7 @@ internal static class OAuthEndpoints
         var form = await http.Request.ReadFormAsync(ct);
         string? clientId = form["client_id"];
         if (!string.IsNullOrEmpty(form["resource"]) && !SameResource(form["resource"]!, options.Value))
-            return TokenError("invalid_target", "El parámetro resource no corresponde a este servidor.");
+            return TokenError("invalid_target", "The resource parameter does not match this server.");
 
         switch (form["grant_type"].ToString())
         {
@@ -261,15 +261,15 @@ internal static class OAuthEndpoints
             {
                 var code = protector.Unprotect<AuthCodePayload>(TokenProtector.Purposes.Code, form["code"]);
                 if (code is null || code.ExpiresAt < protector.Now)
-                    return TokenError("invalid_grant", "Código inválido o vencido.");
+                    return TokenError("invalid_grant", "Invalid or expired code.");
                 if (clientId != code.ClientId)
-                    return TokenError("invalid_grant", "El código pertenece a otro cliente.");
+                    return TokenError("invalid_grant", "The code belongs to another client.");
                 if (form["redirect_uri"] != code.RedirectUri)
                     return TokenError("invalid_grant", "redirect_uri no coincide.");
                 if (!Pkce.Verify(form["code_verifier"], code.CodeChallenge))
                     return TokenError("invalid_grant", "code_verifier no coincide (PKCE).");
                 if (!oneTime.TryUse("code", code.Id, code.ExpiresAt))
-                    return TokenError("invalid_grant", "El código ya fue usado.");
+                    return TokenError("invalid_grant", "The code was already used.");
 
                 return IssueTokens(protector, code.ClientId, code.Scope, code.User, code.Entra, previousRefreshToken: null, options.Value);
             }
@@ -278,11 +278,11 @@ internal static class OAuthEndpoints
             {
                 var refresh = protector.Unprotect<RefreshTokenPayload>(TokenProtector.Purposes.RefreshToken, form["refresh_token"]);
                 if (refresh is null || refresh.ExpiresAt < protector.Now)
-                    return TokenError("invalid_grant", "Refresh token inválido o vencido.");
+                    return TokenError("invalid_grant", "Invalid or expired refresh token.");
                 if (clientId != refresh.ClientId)
-                    return TokenError("invalid_grant", "El refresh token pertenece a otro cliente.");
+                    return TokenError("invalid_grant", "The refresh token belongs to another client.");
                 if (!oneTime.TryUse("refresh", refresh.Id, refresh.ExpiresAt))
-                    return TokenError("invalid_grant", "El refresh token ya fue usado.");
+                    return TokenError("invalid_grant", "The refresh token was already used.");
 
                 try
                 {
@@ -291,15 +291,15 @@ internal static class OAuthEndpoints
                 }
                 catch (EntraTokenException e)
                 {
-                    loggers.CreateLogger(typeof(OAuthEndpoints)).LogWarning(e, "Entra rechazó el refresh token");
+                    loggers.CreateLogger(typeof(OAuthEndpoints)).LogWarning(e, "Entra rejected the refresh token");
                     return e.IsInvalidGrant
-                        ? TokenError("invalid_grant", "La sesión con Microsoft venció. Vuelve a conectar el conector.")
-                        : TokenError("temporarily_unavailable", "Microsoft no respondió. Intenta de nuevo.", StatusCodes.Status503ServiceUnavailable);
+                        ? TokenError("invalid_grant", "The Microsoft session expired. Reconnect the connector.")
+                        : TokenError("temporarily_unavailable", "Microsoft did not respond. Try again.", StatusCodes.Status503ServiceUnavailable);
                 }
             }
 
             default:
-                return TokenError("unsupported_grant_type", "Solo authorization_code y refresh_token.");
+                return TokenError("unsupported_grant_type", "Only authorization_code and refresh_token.");
         }
     }
 
@@ -319,7 +319,7 @@ internal static class OAuthEndpoints
             ["scope"] = scope ?? DefaultScope,
         };
 
-        // Entra no siempre rota el refresh token; si no manda uno nuevo se reutiliza el anterior.
+        // Entra does not always rotate the refresh token; if it sends no new one, the previous one is reused.
         var entraRefresh = entraTokens.RefreshToken ?? previousRefreshToken;
         if (entraRefresh is not null)
         {
@@ -331,7 +331,7 @@ internal static class OAuthEndpoints
         return new NoStoreResult(Results.Json(response));
     }
 
-    // ---------- utilidades ----------
+    // ---------- helpers ----------
 
     internal static string Issuer(TodoMcpOptions o) => o.PublicBaseUrl.TrimEnd('/');
 
@@ -353,7 +353,7 @@ internal static class OAuthEndpoints
     private static IResult ErrorPage(string title, string message) =>
         Results.Content($$"""
             <!doctype html>
-            <html lang="es"><head><meta charset="utf-8"><title>{{WebUtility.HtmlEncode(title)}}</title>
+            <html lang="en"><head><meta charset="utf-8"><title>{{WebUtility.HtmlEncode(title)}}</title>
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#222}</style></head>
             <body><h1>{{WebUtility.HtmlEncode(title)}}</h1><p>{{WebUtility.HtmlEncode(message)}}</p></body></html>

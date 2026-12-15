@@ -1,4 +1,4 @@
-# Imagen para Azure Container Apps o App Service (contenedor).
+# Image for Azure Container Apps or App Service (container).
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY global.json ./
