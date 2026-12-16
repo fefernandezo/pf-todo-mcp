@@ -91,7 +91,7 @@ internal static class OAuthEndpoints
 
         var rejected = uris.FirstOrDefault(u => !redirects.IsAllowed(u));
         if (rejected is not null)
-            return RegistrationError("invalid_redirect_uri", $"Redirect URI no permitida: {rejected}");
+            return RegistrationError("invalid_redirect_uri", $"Redirect URI not allowed: {rejected}");
 
         if (request.TokenEndpointAuthMethod is not (null or "none"))
             return RegistrationError("invalid_client_metadata", "Only token_endpoint_auth_method=none is supported (public client with PKCE).");
@@ -248,7 +248,7 @@ internal static class OAuthEndpoints
         CancellationToken ct)
     {
         if (!http.Request.HasFormContentType)
-            return TokenError("invalid_request", "Se espera application/x-www-form-urlencoded.");
+            return TokenError("invalid_request", "Expected application/x-www-form-urlencoded.");
 
         var form = await http.Request.ReadFormAsync(ct);
         string? clientId = form["client_id"];
@@ -265,9 +265,9 @@ internal static class OAuthEndpoints
                 if (clientId != code.ClientId)
                     return TokenError("invalid_grant", "The code belongs to another client.");
                 if (form["redirect_uri"] != code.RedirectUri)
-                    return TokenError("invalid_grant", "redirect_uri no coincide.");
+                    return TokenError("invalid_grant", "redirect_uri does not match.");
                 if (!Pkce.Verify(form["code_verifier"], code.CodeChallenge))
-                    return TokenError("invalid_grant", "code_verifier no coincide (PKCE).");
+                    return TokenError("invalid_grant", "code_verifier does not match (PKCE).");
                 if (!oneTime.TryUse("code", code.Id, code.ExpiresAt))
                     return TokenError("invalid_grant", "The code was already used.");
 

@@ -120,7 +120,7 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
             }
         }
 
-        return Json(JsonNode.Parse("""{"error":{"code":"BadRequest","message":"ruta no simulada"}}""")!, HttpStatusCode.BadRequest);
+        return Json(JsonNode.Parse("""{"error":{"code":"BadRequest","message":"route not simulated"}}""")!, HttpStatusCode.BadRequest);
     }
 
     private static HttpResponseMessage Json(JsonNode node, HttpStatusCode status = HttpStatusCode.OK) =>
