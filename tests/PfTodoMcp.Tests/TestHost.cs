@@ -101,7 +101,8 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
 
             if (parts.Length == 6 && request.Method == HttpMethod.Post)
             {
-                var created = body!.AsObject();
+                var created = body!.DeepClone().AsObject();
+                ApplyToDoDateRules(created);
                 created["id"] = "NEW";
                 created["status"] = "notStarted";
                 created["importance"] ??= "normal";
@@ -116,11 +117,31 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
                 var task = Tasks[0]!.DeepClone().AsObject();
                 foreach (var (k, v) in body!.AsObject())
                     task[k] = v?.DeepClone();
+                ApplyToDoDateRules(task);
                 return Json(task);
             }
         }
 
         return Json(JsonNode.Parse("""{"error":{"code":"BadRequest","message":"route not simulated"}}""")!, HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>Completion date the fake reports, the way To Do stores it: the UTC date at 00:00 UTC.</summary>
+    public const string CompletedDateTime = "2026-12-21T00:00:00.0000000";
+
+    /// <summary>
+    /// Mimics how To Do stores dates written through Graph: a due date keeps only the date part of the
+    /// dateTime it was sent and comes back as that date at 00:00 UTC, whatever time zone was sent.
+    /// Completing a task sets completedDateTime to a date at 00:00 UTC too.
+    /// </summary>
+    private static void ApplyToDoDateRules(JsonObject task)
+    {
+        if (task["dueDateTime"]?["dateTime"]?.GetValue<string>() is { Length: >= 10 } due)
+            task["dueDateTime"] = new JsonObject { ["dateTime"] = due[..10] + "T00:00:00.0000000", ["timeZone"] = "UTC" };
+
+        if (task["status"]?.GetValue<string>() == "completed")
+            task["completedDateTime"] ??= new JsonObject { ["dateTime"] = CompletedDateTime, ["timeZone"] = "UTC" };
+        else
+            task.Remove("completedDateTime");
     }
 
     private static HttpResponseMessage Json(JsonNode node, HttpStatusCode status = HttpStatusCode.OK) =>

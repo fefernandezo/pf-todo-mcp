@@ -114,6 +114,8 @@ public sealed class TodoToolsTests : IAsyncLifetime
         Assert.Equal("completed", _app.Graph.Calls.Last().Body!["status"]!.GetValue<string>());
         Assert.Equal(HttpMethod.Patch, _app.Graph.Calls.Last().Method);
         Assert.Equal("completed", done["status"]!.GetValue<string>());
+        // To Do reports the completion as 2026-12-21 at 00:00 UTC, which is a date, not a moment.
+        Assert.Equal("2026-12-21", done["completedAt"]!.GetValue<string>());
 
         await CallAsync("complete_task", new() { ["taskId"] = "T1", ["reopen"] = true });
         Assert.Equal("notStarted", _app.Graph.Calls.Last().Body!["status"]!.GetValue<string>());

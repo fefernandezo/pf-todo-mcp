@@ -47,6 +47,21 @@ public sealed class UnitTests
         Assert.Equal(new DateTime(2026, 6, 15, 8, 5, 0), TodoDates.ParseReminder("2026-06-15 08:05"));
     }
 
+    [Theory]
+    // Written through Graph: To Do keeps the date and returns it at 00:00 UTC.
+    [InlineData("2026-12-20T00:00:00.0000000", "UTC", "2026-12-20")]
+    // Set in the To Do app from Santiago: local midnight converted to UTC (summer UTC-3, winter UTC-4).
+    [InlineData("2026-12-20T03:00:00.0000000", "UTC", "2026-12-20")]
+    [InlineData("2026-06-15T04:00:00.0000000", "UTC", "2026-06-15")]
+    // Same midnight-UTC date returned in another zone (Prefer: outlook.timezone).
+    [InlineData("2026-12-19T21:00:00", "Pacific SA Standard Time", "2026-12-20")]
+    public void Graph_due_dates_are_read_as_calendar_dates(string dateTime, string timeZone, string expected)
+    {
+        var dates = new TodoDates("America/Santiago");
+        var date = dates.ToLocalDate(new GraphDateTimeTimeZone { DateTime = dateTime, TimeZone = timeZone });
+        Assert.Equal(DateOnly.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), date);
+    }
+
     [Fact]
     public void Options_validator_requires_https_and_Entra_settings()
     {
