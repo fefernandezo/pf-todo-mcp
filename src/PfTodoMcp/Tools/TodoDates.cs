@@ -14,7 +14,7 @@ internal sealed class TodoDates
     public TodoDates(string timeZoneId)
     {
         Zone = TimeZoneHelper.TryFind(timeZoneId)
-               ?? throw new ArgumentException($"Zona horaria desconocida: {timeZoneId}", nameof(timeZoneId));
+               ?? throw new ArgumentException($"Unknown time zone: {timeZoneId}", nameof(timeZoneId));
         GraphZoneName = TimeZoneHelper.ToWindowsId(timeZoneId);
     }
 
@@ -47,5 +47,27 @@ internal sealed class TodoDates
 
         var source = string.IsNullOrEmpty(value.TimeZone) ? TimeZoneInfo.Utc : TimeZoneHelper.TryFind(value.TimeZone) ?? TimeZoneInfo.Utc;
         return TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified), source, Zone);
+    }
+
+    /// <summary>
+    /// Reads a Graph date that To Do treats as a calendar date (dueDateTime, completedDateTime).
+    /// </summary>
+    /// <remarks>
+    /// To Do keeps only the date for these fields. A due date written through Graph, and every
+    /// completion date, comes back as that date at 00:00 UTC, so converting it to a zone west of UTC
+    /// (Santiago is UTC-3/-4) would land on the previous day. A value at exactly 00:00 UTC is therefore
+    /// read as the date itself. Any other value (a due date set in the To Do app is local midnight
+    /// converted to UTC) is converted to the configured zone.
+    /// </remarks>
+    public DateOnly? ToLocalDate(GraphDateTimeTimeZone? value)
+    {
+        if (value is null || !DateTime.TryParse(value.DateTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            return null;
+
+        var source = string.IsNullOrEmpty(value.TimeZone) ? TimeZoneInfo.Utc : TimeZoneHelper.TryFind(value.TimeZone) ?? TimeZoneInfo.Utc;
+        var utc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified), source);
+        return utc.TimeOfDay == TimeSpan.Zero
+            ? DateOnly.FromDateTime(utc)
+            : DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Zone));
     }
 }

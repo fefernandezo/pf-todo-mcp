@@ -64,7 +64,10 @@ paging only follows `nextLink`s that point to Graph. `Tools/TodoTools.cs` define
 Lists resolve by id, then case-insensitive name, and null means the default list. Graph failures become
 `McpException` messages in `TodoTools.Run`. `TodoDates` converts between local time (`TodoMcp:TimeZone`,
 default `America/Santiago`, sent to Graph as the Windows id `Pacific SA Standard Time`) and Graph's
-`dateTimeTimeZone`. Importance also accepts the Spanish aliases `baja`/`media`/`alta`.
+`dateTimeTimeZone`. To Do keeps only the date for `dueDateTime` and `completedDateTime`: a due date written
+through Graph, and every completion date, comes back at 00:00 UTC, so `TodoDates.ToLocalDate` reads a value at
+exactly 00:00 UTC as the date itself and converts any other value (app-set due dates are local midnight in UTC).
+`FakeGraphHandler` mimics this. Importance also accepts the Spanish aliases `baja`/`media`/`alta`.
 
 **Configuration** is the `TodoMcp` section (`Options/TodoMcpOptions.cs`), validated at startup by
 `TodoMcpOptionsValidator` (`ValidateOnStart`). `PublicBaseUrl` must be scheme and host only, https except

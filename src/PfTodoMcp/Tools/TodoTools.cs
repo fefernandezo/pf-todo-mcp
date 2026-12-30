@@ -160,10 +160,10 @@ internal sealed class TodoTools(GraphTodoClient graph, TodoDates dates)
         t.Status,
         t.Importance,
         string.IsNullOrWhiteSpace(t.Body?.Content) ? null : t.Body.Content.Trim(),
-        dates.ToLocal(t.DueDateTime)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        dates.ToLocalDate(t.DueDateTime)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         t.IsReminderOn ? dates.ToLocal(t.ReminderDateTime)?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
         t.CreatedDateTime is { } c ? TimeZoneInfo.ConvertTime(c, dates.Zone).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
-        dates.ToLocal(t.CompletedDateTime)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        dates.ToLocalDate(t.CompletedDateTime)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
     /// <summary>Turns Graph errors into messages Claude can show.</summary>
     private static async Task<T> Run<T>(Func<Task<T>> action)
